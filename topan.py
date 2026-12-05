@@ -1318,6 +1318,41 @@ elif menu == "👨‍💻 Sales Dashboard":
                                         + ". Cek Qty-nya lalu klik **Simpan Perubahan Data**."
                                     )
 
+                                # ── PERBAIKAN: isi semua harga/satuan yang kosong (0) dari Master ──
+                                # Qty, urutan, dan nama barang TIDAK berubah. Hasil langsung
+                                # disimpan permanen ke Google Sheets.
+                                # CATATAN: tombol ini membaca data yang SUDAH TERSIMPAN, jadi kalau
+                                # ada Qty/urutan yang diubah tapi belum disimpan, klik
+                                # "Simpan Perubahan Data" dulu sebelum pakai tombol ini.
+                                kosong = [x for x in items_list if float(x.get('Harga', 0) or 0) == 0]
+                                if kosong:
+                                    st.warning(f"⚠️ {len(kosong)} barang harganya masih 0.")
+                                    if st.button("💰 Isi semua harga dari Master",
+                                                 key=f"fill_master_{real_row_idx}",
+                                                 type="primary", use_container_width=True):
+                                        fixed = []
+                                        for x in items_list:
+                                            rm = df_barang[df_barang['Nama Barang'] == x['Nama Barang']]
+                                            h = float(x.get('Harga', 0) or 0)
+                                            s = str(x.get('Satuan', '')).strip()
+                                            if h == 0 and not rm.empty:
+                                                h = float(rm['Harga'].values[0])
+                                                s = s or str(rm['Satuan'].values[0]).strip()
+                                            q = int(x.get('Qty', 1))
+                                            fixed.append({
+                                                "Nama Barang": x['Nama Barang'], "Qty": q,
+                                                "Harga": h, "Satuan": s, "Total_Row": q * h
+                                            })
+                                        with st.spinner("Mengisi harga & menyimpan ke Google Sheets..."):
+                                            ok_f, msg_f = save_to_gsheet_verified(sheet, real_row_idx, fixed)
+                                        if ok_f:
+                                            st.session_state.saved_items_cache[real_row_idx] = fixed
+                                            st.session_state.pop("gs_all_vals", None)
+                                            clear_row_state(real_row_idx)
+                                            st.rerun()
+                                        else:
+                                            st.error(f"⚠️ Gagal menyimpan: {msg_f}")
+
                                 render_section_title("📝 Edit Daftar Barang")
                                 st.caption("💡 Ubah **Pos** untuk urutan. Centang 🗑️ untuk hapus.")
 
